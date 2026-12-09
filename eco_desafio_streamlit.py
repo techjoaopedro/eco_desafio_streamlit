@@ -5,7 +5,6 @@ import random
 st.set_page_config(page_title="EcoDesafio 2.0", page_icon="🌱", layout="centered")
 
 # Estilo CSS customizado para o visual moderno
-# Corrigido: o parâmetro correto é unsafe_allow_html
 st.markdown("""
     <style>
     .main {
@@ -105,15 +104,17 @@ ALL_QUESTIONS = [
 # Inicialização do Estado da Sessão
 if 'game_state' not in st.session_state:
     st.session_state.game_state = 'start'
+    st.session_state.player_name = ''
     st.session_state.score = 0
     st.session_state.current_idx = 0
     st.session_state.questions = []
     st.session_state.answers = []
     st.session_state.show_feedback = False
 
-def start_game():
+def start_game(name):
+    st.session_state.player_name = name.strip() if name.strip() else "Eco-Guerreiro(a)"
     st.session_state.questions = random.sample(ALL_QUESTIONS, 10)
-    # Criamos uma cópia das opções e as embaralhamos
+    # Embaralha as opções de cada pergunta sorteada
     for q in st.session_state.questions:
         random.shuffle(q['options'])
     st.session_state.current_idx = 0
@@ -126,23 +127,28 @@ def start_game():
 if st.session_state.game_state == 'start':
     st.title("🌱 EcoDesafio 2.0")
     st.subheader("O jogo que testa seu conhecimento ambiental!")
-    st.write("E aí, João! Preparado para encarar 10 desafios sobre o nosso planeta?")
+    st.write("Preparado para encarar 10 desafios sobre o nosso planeta?")
+    
+    player_input = st.text_input("Qual é o seu nome?", value=st.session_state.player_name, placeholder="Digite seu nome aqui...")
+    
     if st.button("Começar Missão", type="primary"):
-        start_game()
-        st.rerun()
+        if player_input.strip():
+            start_game(player_input)
+            st.rerun()
+        else:
+            st.warning("Por favor, digite o seu nome antes de começar!")
 
 # --- TELA DE JOGO ---
 elif st.session_state.game_state == 'playing':
     q = st.session_state.questions[st.session_state.current_idx]
     
     st.progress(st.session_state.current_idx / 10)
-    st.write(f"**Pergunta {st.session_state.current_idx + 1} de 10**")
+    st.write(f"**Jogador(a): {st.session_state.player_name}** | **Pergunta {st.session_state.current_idx + 1} de 10**")
     st.divider()
     
     st.markdown(f"### {q['question']}")
     
     if not st.session_state.show_feedback:
-        # Use o formulário para evitar atualizações indesejadas
         with st.form("quiz_form"):
             user_choice = st.radio("Escolha uma opção:", q['options'], index=None)
             submitted = st.form_submit_button("Confirmar Resposta")
@@ -165,12 +171,11 @@ elif st.session_state.game_state == 'playing':
                 else:
                     st.warning("Por favor, selecione uma opção!")
     else:
-        # Feedback após a resposta
         last_ans = st.session_state.answers[-1]
         if last_ans['is_correct']:
-            st.success("✨ Resposta Correta!")
+            st.success(f"✨ Mandou bem, {st.session_state.player_name}! Resposta Correta!")
         else:
-            st.error(f"❌ Errou! A resposta certa era: {last_ans['correct']}")
+            st.error(f"❌ Errou, {st.session_state.player_name}! A resposta certa era: {last_ans['correct']}")
         
         st.markdown(f"""<div class='explanation-box'>💡 <b>Dica:</b> {q['explanation']}</div>""", unsafe_allow_html=True)
         
@@ -185,21 +190,21 @@ elif st.session_state.game_state == 'playing':
 
 # --- TELA DE RESUMO ---
 elif st.session_state.game_state == 'summary':
-    st.title("🏆 Fim da Missão!")
+    st.title(f"🏆 Fim da Missão, {st.session_state.player_name}!")
     st.metric("Sua Pontuação", f"{st.session_state.score} / 10")
     
     if st.session_state.score >= 8:
         st.balloons()
-        st.success("Você é um Eco-Guerreiro lendário!")
+        st.success(f"Parabéns, {st.session_state.player_name}! Você é um Eco-Guerreiro lendário!")
     elif st.session_state.score >= 5:
-        st.info("Muito bom! Mas ainda dá para aprender mais.")
+        st.info(f"Muito bom, {st.session_state.player_name}! Mas ainda dá para aprender mais.")
     else:
-        st.warning("O planeta precisa de você! Que tal revisar o que errou?")
+        st.warning(f"O planeta precisa de você, {st.session_state.player_name}! Que tal revisar o que errou?")
 
     col1, col2 = st.columns(2)
     with col1:
         if st.button("Jogar Novamente"):
-            start_game()
+            start_game(st.session_state.player_name)
             st.rerun()
     with col2:
         if st.button("Ver Relatório Detalhado"):
@@ -208,7 +213,7 @@ elif st.session_state.game_state == 'summary':
 
 # --- TELA DE DETALHES ---
 elif st.session_state.game_state == 'details':
-    st.title("📊 Relatório da Partida")
+    st.title(f"📊 Relatório de {st.session_state.player_name}")
     
     for i, ans in enumerate(st.session_state.answers):
         with st.container():
@@ -228,4 +233,3 @@ elif st.session_state.game_state == 'details':
     if st.button("Voltar ao Início"):
         st.session_state.game_state = 'start'
         st.rerun()
-        
